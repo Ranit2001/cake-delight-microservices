@@ -1,0 +1,172 @@
+version: '3.8'
+
+networks:
+  cakedelight-net:
+    driver: bridge
+
+services:
+  # --- DATABASES ---
+  cakedelight-mysql:
+    image: mysql:8.0
+    container_name: cakedelight-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: cake_catalog_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./sql-init/init-catalog.sql:/docker-entrypoint-initdb.d/init-catalog.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - cakedelight-net
+
+  order-mysql:
+    image: mysql:8.0
+    container_name: order-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: order_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./sql-init/init-order.sql:/docker-entrypoint-initdb.d/init-order.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - cakedelight-net
+
+  rating-mysql:
+    image: mysql:8.0
+    container_name: rating-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: rating_db
+    ports:
+      - "3308:3306"
+    volumes:
+      - ./sql-init/init-rating.sql:/docker-entrypoint-initdb.d/init-rating.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - cakedelight-net
+
+  # --- MESSAGE BROKER ---
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - cakedelight-net
+
+  # --- MONITORING ---
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - cakedelight-net
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - cakedelight-net
+
+  # --- MICROSERVICES ---
+  cakecatalog-microservice:
+    build: ./cakecatalog-microservice
+    container_name: cakecatalog-microservice
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://cakedelight-mysql:3306/cake_catalog_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    depends_on:
+      cakedelight-mysql:
+        condition: service_healthy
+    networks:
+      - cakedelight-net
+
+  order-microservice:
+    build: ./order-microservice
+    container_name: order-microservice
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://order-mysql:3306/order_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      CAKE_CATALOG_SERVICE_URL: http://cakecatalog-microservice:8081/api/cakes
+    depends_on:
+      order-mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - cakedelight-net
+
+  rating-microservice:
+    build: ./rating-microservice
+    container_name: rating-microservice
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://rating-mysql:3306/rating_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    depends_on:
+      rating-mysql:
+        condition: service_healthy
+    networks:
+      - cakedelight-net
+
+  notification-microservice:
+    build: ./notification-microservice
+    container_name: notification-microservice
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - cakedelight-net
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - cakecatalog-microservice
+      - order-microservice
+      - rating-microservice
+    networks:
+      - cakedelight-net

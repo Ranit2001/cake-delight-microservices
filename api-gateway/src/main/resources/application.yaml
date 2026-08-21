@@ -1,0 +1,32 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: cakecatalog-service
+              uri: http://cakecatalog-microservice:8081
+              predicates:
+                - Path=/api/cakes/**
+
+            - id: order-service
+              uri: http://order-microservice:8082
+              predicates:
+                - Path=/api/orders/**
+
+            - id: rating-service
+              uri: http://rating-microservice:8083
+              predicates:
+                - Path=/api/ratings/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,actuator,prometheus

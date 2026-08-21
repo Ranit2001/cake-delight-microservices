@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rating-microservice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rating-microservice
+  template:
+    metadata:
+      labels:
+        app: rating-microservice
+    spec:
+      containers:
+        - name: rating-microservice
+          image: ranit19/rating-microservice:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8083
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://rating-mysql-service:3306/rating_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+            - name: SPRING_DATASOURCE_USERNAME
+              value: "root"
+            - name: SPRING_DATASOURCE_PASSWORD
+              value: "rootpassword"

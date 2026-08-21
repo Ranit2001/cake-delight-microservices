@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cakecatalog-microservice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cakecatalog-microservice
+  template:
+    metadata:
+      labels:
+        app: cakecatalog-microservice
+    spec:
+      containers:
+        - name: cakecatalog-microservice
+          image: ranit19/cakecatalog-microservice:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8081
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://cakedelight-mysql-service:3306/cake_catalog_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+            - name: SPRING_DATASOURCE_USERNAME
+              value: "root"
+            - name: SPRING_DATASOURCE_PASSWORD
+              value: "rootpassword"

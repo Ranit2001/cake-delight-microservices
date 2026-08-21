@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-microservice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-microservice
+  template:
+    metadata:
+      labels:
+        app: notification-microservice
+    spec:
+      containers:
+        - name: notification-microservice
+          image: ranit19/notification-microservice:latest
+          imagePullPolicy: Always
+          env:
+            - name: SPRING_RABBITMQ_HOST
+              value: "rabbitmq"

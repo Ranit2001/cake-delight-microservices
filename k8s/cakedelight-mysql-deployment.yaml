@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cakedelight-mysql
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cakedelight-mysql
+  template:
+    metadata:
+      labels:
+        app: cakedelight-mysql
+    spec:
+      containers:
+        - name: cakedelight-mysql
+          image: mysql:8.0
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              value: "rootpassword"
+            - name: MYSQL_DATABASE
+              value: "cake_catalog_db"
+          ports:
+            - containerPort: 3306
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+            - name: init-script
+              mountPath: /docker-entrypoint-initdb.d/init-catalog.sql
+              subPath: init-catalog.sql
+      volumes:
+        - name: mysql-data
+          persistentVolumeClaim:
+            claimName: cakedelight-mysql-pvc
+        - name: init-script
+          configMap:
+            name: catalog-init
